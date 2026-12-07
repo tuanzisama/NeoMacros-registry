@@ -30,6 +30,8 @@ jobs:
       NODE_OPTIONS: --experimental-vm-modules
     steps:
       - uses: actions/checkout@v4
+      # Schema drift check (F-R-4): vendored neomacro.schema.json vs Docs canonical
+      - run: node scripts/check-schema.mjs
       - uses: pnpm/action-setup@v4
         with:
           version: 12.25.1
