@@ -39,12 +39,15 @@ services:
       # in-compose addressing overrides the host-oriented .env values
       DATABASE_URL: postgres://registry:registry@postgres:5432/registry
       PORT: "3000"
-      BETTER_AUTH_URL: http://127.0.0.1:3000
+      # host-facing URL — OAuth callback derivation and trusted-origin base
+      BETTER_AUTH_URL: http://127.0.0.1:13000
       CORS_ORIGINS: http://127.0.0.1:3121,http://localhost:3121
       # dev instance: private-package flows exercisable (official instance stays false)
       ALLOW_PRIVATE_PACKAGES: "true"
     ports:
-      - "127.0.0.1:3000:3000"
+      # host 13000 → container 3000 (3000 keeps colliding; 5133-5232 is a
+      # Windows reserved range — see docs/deploy.md)
+      - "127.0.0.1:13000:3000"
 
   minio:
     image: minio/minio
