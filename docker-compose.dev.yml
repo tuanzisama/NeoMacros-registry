@@ -1,3 +1,14 @@
+# Local development stack (docs/deploy.md):
+#   docker compose -f docker-compose.dev.yml up -d --build
+# brings up postgres + the registry itself. Secrets come from `.env`
+# (cp .env.example .env, then fill in the R2/S3 block); non-secret dev
+# wiring is pinned below and overrides .env for the registry service.
+#
+# Storage: point .env's S3_* at a real bucket (Cloudflare R2 works well);
+# set STORAGE_DRIVER=memory in .env only as a no-S3 fallback (data lost on
+# restart). The minio services are kept under the "s3" profile because the
+# image cannot be pulled through this machine's registry mirror — plain
+# `up` skips them.
 services:
   postgres:
     image: postgres:16-alpine
@@ -16,9 +27,29 @@ services:
       timeout: 5s
       retries: 20
 
+  registry:
+    build: .
+    container_name: neomacros-registry-app
+    depends_on:
+      postgres:
+        condition: service_healthy
+    env_file:
+      - .env
+    environment:
+      # in-compose addressing overrides the host-oriented .env values
+      DATABASE_URL: postgres://registry:registry@postgres:5432/registry
+      PORT: "3000"
+      BETTER_AUTH_URL: http://127.0.0.1:3000
+      CORS_ORIGINS: http://127.0.0.1:3121,http://localhost:3121
+      # dev instance: private-package flows exercisable (official instance stays false)
+      ALLOW_PRIVATE_PACKAGES: "true"
+    ports:
+      - "127.0.0.1:3000:3000"
+
   minio:
     image: minio/minio
     container_name: neomacros-registry-minio
+    profiles: ["s3"]
     command: server /data --console-address ":9001"
     environment:
       MINIO_ROOT_USER: minioadmin
@@ -32,6 +63,7 @@ services:
   minio-init:
     image: minio/mc
     container_name: neomacros-registry-minio-init
+    profiles: ["s3"]
     depends_on:
       minio:
         condition: service_started

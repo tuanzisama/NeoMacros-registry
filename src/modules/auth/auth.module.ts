@@ -35,6 +35,7 @@ import { WhoamiController } from './whoami.controller';
         const env: AuthEnv = {
           betterAuthSecret: cfg.getOrThrow<string>('betterAuthSecret'),
           betterAuthUrl: cfg.get<string>('betterAuthUrl') ?? 'http://127.0.0.1:3000',
+          trustedOrigins: cfg.get<string[]>('corsOrigins') ?? [],
           githubClientId: cfg.get<string | null>('githubClientId') ?? null,
           githubClientSecret: cfg.get<string | null>('githubClientSecret') ?? null,
         };

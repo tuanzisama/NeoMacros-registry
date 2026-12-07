@@ -1,4 +1,3 @@
-# syntax=docker/dockerfile:1
 # Multi-stage build (docs/registry-design.md §12). Runtime floor: node >=22.12
 # (native require(esm)); jest's node>=24.9 requirement is CI-only.
 

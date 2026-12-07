@@ -82,6 +82,7 @@ async function bootApp(): Promise<TestApp> {
   await tables.ensureAuthTables(db, {
     betterAuthSecret: process.env.BETTER_AUTH_SECRET,
     betterAuthUrl: process.env.BETTER_AUTH_URL,
+    trustedOrigins: [],
     githubClientId: null,
     githubClientSecret: null,
   });

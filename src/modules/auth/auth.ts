@@ -10,6 +10,8 @@ export const AUTH = Symbol('AUTH');
 export interface AuthEnv {
   betterAuthSecret: string;
   betterAuthUrl: string;
+  /** Editor origins (CORS_ORIGINS) — better-auth's own origin allowlist. */
+  trustedOrigins: string[];
   githubClientId: string | null;
   githubClientSecret: string | null;
 }
@@ -84,6 +86,10 @@ export function createAuth(db: Kysely<unknown>, env: AuthEnv) {
     database: { db, type: 'postgres' },
     secret: env.betterAuthSecret,
     baseURL: env.betterAuthUrl,
+    // Editor origins must be in better-auth's allowlist, not just CORS — the
+    // browser client posts /api/auth/* with an Origin header and otherwise
+    // fails sign-in/sign-up with INVALID_ORIGIN.
+    trustedOrigins: env.trustedOrigins,
     emailAndPassword: { enabled: true },
     user: {
       additionalFields: {

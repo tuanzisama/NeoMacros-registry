@@ -1,16 +1,18 @@
 /**
- * StorageService — tarball persistence in the S3-compatible bucket (§6.2):
- * layout `tarballs/<package_id>/<version>.tar.gz`, Content-Type
- * application/gzip. Publish PUTs before the DB transaction (§7.3 step 9)
- * and compensates with deleteTarball when the transaction fails; reads are
- * server-proxied streams (B-R4; `?redirect=1` presigned variant reserved).
+ * StorageService — tarball persistence (§6.2): layout
+ * `tarballs/<package_id>/<version>.tar.gz`, Content-Type application/gzip.
+ * Publish PUTs before the DB transaction (§7.3 step 9) and compensates with
+ * deleteTarball when the transaction fails; reads are server-proxied streams
+ * (B-R4; `?redirect=1` presigned variant reserved). Backed by the selected
+ * TarballStore driver (S3-compatible or in-process memory — see
+ * tarball-store.ts); null driver answers 503 storage_unavailable.
  */
-import { DeleteObjectCommand, GetObjectCommand, PutObjectCommand, S3Client } from '@aws-sdk/client-s3';
+import { DeleteObjectCommand, GetObjectCommand, PutObjectCommand } from '@aws-sdk/client-s3';
 import { Injectable, Inject, Logger } from '@nestjs/common';
 import type { Readable } from 'node:stream';
 import { apiError } from '../../common/api-error';
 import { tarballKey } from '../../common/manifest-constants';
-import { S3_CLIENT, STORAGE_ENV, type StorageEnv } from './s3-env';
+import { TARBALL_STORE, type TarballStore } from './tarball-store';
 
 export interface TarballObject {
   stream: Readable;
@@ -21,29 +23,31 @@ export interface TarballObject {
 export class StorageService {
   private readonly logger = new Logger(StorageService.name);
 
-  constructor(
-    @Inject(S3_CLIENT) private readonly client: S3Client | null,
-    @Inject(STORAGE_ENV) private readonly env: StorageEnv | null,
-  ) {}
+  constructor(@Inject(TARBALL_STORE) private readonly store: TarballStore | null) {}
 
-  private requireClient(): { client: S3Client; bucket: string } {
-    if (this.client === null || this.env === null) {
+  private requireStore(): NonNullable<TarballStore> {
+    if (this.store === null) {
       throw apiError.storageUnavailable();
     }
-    return { client: this.client, bucket: this.env.bucket };
+    return this.store;
   }
 
   get configured(): boolean {
-    return this.client !== null && this.env !== null;
+    return this.store !== null;
   }
 
   /** PUT tarballs/<id>/<ver>.tar.gz (§6.2). */
   async putTarball(packageId: string, version: string, body: Buffer): Promise<void> {
-    const { client, bucket } = this.requireClient();
-    await client.send(
+    const store = this.requireStore();
+    const key = tarballKey(packageId, version);
+    if (store.kind === 'memory') {
+      await store.store.put(key, body);
+      return;
+    }
+    await store.client.send(
       new PutObjectCommand({
-        Bucket: bucket,
-        Key: tarballKey(packageId, version),
+        Bucket: store.bucket,
+        Key: key,
         Body: body,
         ContentType: 'application/gzip',
       }),
@@ -52,10 +56,14 @@ export class StorageService {
 
   /** Streaming GET for server-proxied download (§6.2). Null when the key is absent. */
   async getTarball(packageId: string, version: string): Promise<TarballObject | null> {
-    const { client, bucket } = this.requireClient();
+    const store = this.requireStore();
+    const key = tarballKey(packageId, version);
+    if (store.kind === 'memory') {
+      return store.store.get(key);
+    }
     try {
-      const res = await client.send(
-        new GetObjectCommand({ Bucket: bucket, Key: tarballKey(packageId, version) }),
+      const res = await store.client.send(
+        new GetObjectCommand({ Bucket: store.bucket, Key: key }),
       );
       if (!res.Body) return null;
       return {
@@ -73,12 +81,17 @@ export class StorageService {
 
   /** Best-effort DELETE — used as compensation when the publish transaction fails. */
   async deleteTarball(packageId: string, version: string): Promise<void> {
-    if (this.client === null || this.env === null) return;
+    if (this.store === null) return;
+    const key = tarballKey(packageId, version);
+    if (this.store.kind === 'memory') {
+      await this.store.store.delete(key);
+      return;
+    }
     try {
-      await this.client.send(
+      await this.store.client.send(
         new DeleteObjectCommand({
-          Bucket: this.env.bucket,
-          Key: tarballKey(packageId, version),
+          Bucket: this.store.bucket,
+          Key: key,
         }),
       );
     } catch (error) {

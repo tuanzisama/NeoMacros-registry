@@ -41,6 +41,7 @@ if (DATABASE_URL.length > 0 && !canRequireEsm) {
 const authEnv: AuthEnv = {
   betterAuthSecret: 'spike-secret-0123456789abcdef-0123456789abcdef',
   betterAuthUrl: 'http://127.0.0.1:3000',
+  trustedOrigins: [],
   githubClientId: null,
   githubClientSecret: null,
 };
