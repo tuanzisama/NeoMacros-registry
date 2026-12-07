@@ -1,0 +1,16 @@
+# Node
+node_modules/
+dist/
+coverage/
+*.log
+
+# 环境与密钥
+.env
+.env.*
+!.env.example
+
+# 本地 docker 卷与工具产物
+/data/
+/.compose/
+.DS_Store
+Thumbs.db
