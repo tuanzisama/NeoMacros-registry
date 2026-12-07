@@ -1,0 +1,151 @@
+{
+  "$schema": "http://json-schema.org/draft-07/schema#",
+  "$id": "https://neomacros.tuanzi.ink/marketplace/neomacro.schema.json",
+  "title": "NeoMacros package manifest (neomacro.json)",
+  "description": "Strict schema of the NeoMacros 0.9 package manifest. The manifest answers only 'what is the package and what does it need': identity, entry, public face, dependencies, and compatibility. Triggers (keys, events) and services are declared in code, never here. Mirrors the host parser: unknown fields are ignored by the mod but rejected here, so curated sources catch typos early.",
+  "type": "object",
+  "required": ["package_id", "name", "version", "author"],
+  "additionalProperties": false,
+  "properties": {
+    "package_id": {
+      "type": "string",
+      "pattern": "^[a-z0-9_]{1,64}\\.[a-z0-9_]{1,64}$",
+      "description": "Globally unique runtime key '<author>.<name>'. Must equal the package folder name and the composed author + name."
+    },
+    "name": {
+      "$ref": "#/definitions/slug",
+      "description": "Package name, unique within its author. The folder must be named '<author>.<name>'."
+    },
+    "version": {
+      "type": "string",
+      "minLength": 1,
+      "description": "Package version string (semver recommended). Compared string-wise for onUpdate; matched against dependency ranges with npm semver semantics."
+    },
+    "author": {
+      "$ref": "#/definitions/slug",
+      "description": "Author slug."
+    },
+    "description": {
+      "type": "string",
+      "description": "Short human-readable summary shown in listings."
+    },
+    "license": {
+      "type": "string",
+      "description": "SPDX license identifier, e.g. 'MIT'."
+    },
+    "homepage": {
+      "$ref": "#/definitions/uri",
+      "description": "Project page URL."
+    },
+    "supportURL": {
+      "$ref": "#/definitions/uri",
+      "description": "Issue tracker or support URL."
+    },
+    "main": {
+      "type": "string",
+      "description": "Entry module path relative to the package folder. Default: 'index.js'."
+    },
+    "exports": {
+      "type": "object",
+      "description": "Importable subpaths other packages may 'import' this package by. '.' is the main entry. An empty or absent exports map exposes every file in the package (npm's old-style behavior).",
+      "propertyNames": {
+        "type": "string",
+        "pattern": "^\\.{1,2}(/[A-Za-z0-9_-]+)*$"
+      },
+      "additionalProperties": {
+        "type": "string",
+        "minLength": 1,
+        "description": "Package-relative file path; must not escape the package folder."
+      }
+    },
+    "lifecycle": {
+      "enum": ["always", "world", "manual"],
+      "default": "world",
+      "description": "When the host loads the package: 'always' at game start, 'world' on world join (the default), 'manual' only when started by hand."
+    },
+    "dependencies": {
+      "$ref": "#/definitions/dependencyMap",
+      "description": "Code dependencies: package id to version range (npm semver). The imported package's code is loaded with the importer; importing does not activate it."
+    },
+    "services": {
+      "$ref": "#/definitions/dependencyMap",
+      "description": "Service dependencies the package reaches with neo.services.call/use. Same shape as dependencies; the dependency must be running for calls to succeed."
+    },
+    "engines": {
+      "type": "object",
+      "additionalProperties": false,
+      "properties": {
+        "neomacros": {
+          "$ref": "#/definitions/semverRange",
+          "description": "Supported NeoMacros mod versions, e.g. '>=0.9.0'."
+        },
+        "minecraft": {
+          "oneOf": [
+            { "type": "string", "minLength": 1, "description": "One Minecraft version wildcard, e.g. '26.*'." },
+            {
+              "type": "array",
+              "minItems": 1,
+              "uniqueItems": true,
+              "items": { "type": "string", "minLength": 1 },
+              "description": "Minecraft version wildcards, e.g. ['1.21.6', '26.*']."
+            }
+          ]
+        }
+      }
+    },
+    "permissions": {
+      "type": "array",
+      "uniqueItems": true,
+      "items": {
+        "type": "string",
+        "minLength": 1
+      },
+      "description": "Gated capabilities the package needs, lowercased by the host. Known names: fs, net, command, java, packet. Unknown names grant nothing (fail closed)."
+    },
+    "keywords": {
+      "type": "array",
+      "uniqueItems": true,
+      "items": { "type": "string", "minLength": 1 },
+      "description": "Search tags surfaced by the marketplace and the sidebar."
+    }
+  },
+  "definitions": {
+    "slug": {
+      "type": "string",
+      "pattern": "^[a-z0-9_]{1,64}$",
+      "description": "1-64 characters of lowercase letters, digits, and underscores."
+    },
+    "uri": {
+      "type": "string",
+      "pattern": "^https?://\\S+$",
+      "description": "http(s) URL."
+    },
+    "semverRange": {
+      "type": "string",
+      "minLength": 1,
+      "description": "npm semver range: ^1.2.0, ~1.2, >=1.0.0 <2.0.0, 1.x, *."
+    },
+    "dependencyMap": {
+      "type": "object",
+      "description": "Map of '<author>.<name>' package id to a version range (short form) or {version, url} (long form, url = alternative marketplace index).",
+      "propertyNames": {
+        "type": "string",
+        "pattern": "^[a-z0-9_]{1,64}\\.[a-z0-9_]{1,64}$"
+      },
+      "additionalProperties": {
+        "oneOf": [
+          { "$ref": "#/definitions/semverRange" },
+          {
+            "type": "object",
+            "additionalProperties": false,
+            "required": ["version"],
+            "properties": {
+              "version": { "$ref": "#/definitions/semverRange" },
+              "url": { "$ref": "#/definitions/uri" }
+            }
+          }
+        ]
+      }
+    }
+  }
+}

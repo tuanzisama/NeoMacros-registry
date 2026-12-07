@@ -38,3 +38,4 @@ Phase 0 better-auth spike 实际运行/验证过的版本组合；升级时按�
 | pg | 8.23.1（CJS） | 无原生编译依赖 |
 | Node | 24.22.3（mise） | 原生 require(esm) 支持 prod/tsx；**jest 必须** Node ≥ 24.9 且 `NODE_OPTIONS=--experimental-vm-modules` |
 | jest / ts-jest | 30.5.2 / 29.4.15 | ESM-only 依赖经原生 require(esm) 加载；本地/CI 跑测试统一 `NODE_OPTIONS=--experimental-vm-modules`（见 plan/reports/RG-P0-auth.md） |
+| @nestjs/throttler | 6.8.0（CJS） | RG-1-5：**非全局**——仅 `/-/v1/login`（10/10min/IP，`ContractRateLimitGuard`+`@Throttle`）；`/api/auth/*` 在 express 层走 `mount.ts` 内置固定窗口限流（sign-up 5/h/IP，429 契约体 `{"error":{"code":"rate_limited"}}`；单副本内存态，多副本需换共享存储） |

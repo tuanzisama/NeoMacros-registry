@@ -1,6 +1,8 @@
-import { Body, Controller, HttpCode, HttpException, HttpStatus, Inject, Post } from '@nestjs/common';
+import { Body, Controller, HttpCode, HttpException, HttpStatus, Inject, Post, UseGuards } from '@nestjs/common';
+import { Throttle } from '@nestjs/throttler';
 import { APIError } from 'better-auth';
 import { AUTH, type AppAuth } from './auth';
+import { ContractRateLimitGuard } from './rate-limit.guard';
 
 /** POST /-/v1/login request body (design §5.2). */
 interface LoginBody {
@@ -22,8 +24,9 @@ interface CredentialSession {
 /**
  * POST /-/v1/login — credential exchange for non-browser clients (§5.2):
  * verifies email/username + password via auth.api.* (no HTTP self-call) and
- * returns a data-plane API key (`neom_…`). 401 bodies follow the §7 contract:
- * {"error":{"code":"invalid_credentials"}}.
+ * returns a data-plane API key (`neom_…`). Contract bodies (§7):
+ * 401 invalid_credentials · 403 banned (§4.1 封禁) · 429 rate_limited
+ * (10 per 10 minutes per IP, §8.1).
  */
 @Controller()
 export class LoginController {
@@ -31,6 +34,8 @@ export class LoginController {
 
   @Post('/-/v1/login')
   @HttpCode(HttpStatus.OK) // §5.2: 200, not Nest's default 201
+  @UseGuards(ContractRateLimitGuard)
+  @Throttle({ default: { limit: 10, ttl: 600_000 } })
   async login(@Body() body: LoginBody): Promise<{
     token: string;
     expiresAt: string | null;
@@ -52,8 +57,8 @@ export class LoginController {
       throw error;
     }
 
-    // 封禁用户 token 全部 401 (§4.1)；登录不区分原因，防用户枚举。
-    if (session.user.banned) throw this.invalidCredentials();
+    // 封禁 (§4.1)：已知用户 banned=true → 明确 403 banned（区别于凭据错误）。
+    if (session.user.banned) throw this.banned();
 
     const key = await this.auth.api.createApiKey({
       body: { userId: session.user.id, name: 'credential-exchange' },
@@ -72,6 +77,13 @@ export class LoginController {
     return new HttpException(
       { error: { code: 'invalid_credentials', message: 'Invalid identifier or password' } },
       HttpStatus.UNAUTHORIZED,
+    );
+  }
+
+  private banned(): HttpException {
+    return new HttpException(
+      { error: { code: 'banned', message: 'This account has been banned' } },
+      HttpStatus.FORBIDDEN,
     );
   }
 }

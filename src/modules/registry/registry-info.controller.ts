@@ -42,7 +42,7 @@ export class RegistryInfoController {
       name: this.config.get<string>('registryName') ?? 'NeoMacros Registry',
       capabilities: {
         search: false, // P0: no /-/v1/search yet — opens with R-P3
-        distTags: false, // P0: dist-tags endpoints not implemented — opens with R-P3
+        distTags: true, // GET/PUT /-/package/:id/dist-tags shipped in R-P2 (RG-2-3)
         deprecate: false, // P0: deprecate endpoint not implemented — opens with R-P3
         privatePackages: this.config.get<boolean>('allowPrivatePackages') === true,
       },

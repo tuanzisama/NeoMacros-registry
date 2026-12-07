@@ -16,8 +16,8 @@ interface AuthUserRow {
 /**
  * GET /-/whoami — Bearer API-key introspection (§5.3/§7.1): mod checks source
  * token validity and ownership. Only api-key plugin keys (`neom_…`) are
- * valid; session tokens and garbage both yield the §7 contract body
- * {"error":{"code":"unauthorized"}}.
+ * valid; session tokens and garbage yield 401 unauthorized, a key whose
+ * owner is banned yields 403 banned (§4.1).
  */
 @Controller()
 export class WhoamiController {
@@ -47,7 +47,13 @@ export class WhoamiController {
       .selectAll()
       .where('id', '=', userId)
       .executeTakeFirst();
-    if (!user || user.banned) throw this.unauthorized();
+    if (!user) throw this.unauthorized();
+    if (user.banned) {
+      throw new HttpException(
+        { error: { code: 'banned', message: 'This account has been banned' } },
+        HttpStatus.FORBIDDEN,
+      );
+    }
 
     return {
       user: {

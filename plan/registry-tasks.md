@@ -15,14 +15,49 @@
 
 | ID | 任务 | 状态 | 提交 | 备注 |
 | --- | --- | --- | --- | --- |
-| RG-0-1 | NestJS 脚手架：pnpm + TS strict + eslint + jest、模块分层（auth/registry/db/config）、CI 骨架 | 已完成 | — | 主线基建。实测版本：NestJS **12.6.3**（方案预估 11）、better-auth 1.7.29、kysely 0.29.9、TS ^5.9.3（7.0.2 主动规避）、jest 30、eslint 10。勘误四条（详见 RG-P0.md）：Nest12 `enableShutdownHooks` 改名、kysely 0.29 迁移类型走 `kysely/migration` 子路径、pnpm 12 用 `approve-builds --all`、tsx 不发 emitDecoratorMetadata |
-| RG-0-2 | better-auth spike 四件：① toNodeHandler 挂载 + raw body 冲突解法 ② api-key 插件 + Bearer ③ Kysely adapter（内置）账号表 ④ `/-/v1/login` 走 `auth.api.*` 内部调用 | 已完成 | — | 子代理 A（两轮）。四件全过：① 保留全局 parser（better-call 1.4.6 会重序列化已解析 body；Nest12 实例中间件先于 parser，源码核实）② `@better-auth/api-key`@1.7.29（1.7.4 起拆出核心）已转正：`neom_`+40 位字母数字（方案 §5.1 的 40hex 已修正）；`verifyApiKey` owner 字段实为 `referenceId` ③ 账号表 = `getMigrations(auth.options).runMigrations()`（`better-auth/db/migration`，幂等，e2e beforeAll 自动建——**CI 免专门步骤**）④ login/whoami 走 `auth.api.signInEmail/signInUsername/createApiKey/verifyApiKey`；username 插件无 emailOrUsername 组合登录，控制器按 `@` 分发；session token 打 whoami 401 已验证（§5.1 口径）。node 判定：jest 24.9+ / 生产 ≥22.12。**R-P1 遗留**：坑②的规约（tsx 无 metadata）后续 controller 一律显式 `@Inject`；plugins 数组必须内联否则字面量类型退化。报告 `plan/reports/RG-P0-auth.md` |
-| RG-0-3 | docker-compose（主线预置）+ **领域表 Kysely 迁移**（§6.1：packages/package_versions/dist_tags/downloads_daily/reports/audit_log）+ migrate 接线；顺带 `/health`（DB ping）与 `/-/v1/registry-info` | 已完成 | — | 子代理 B。0001 迁移（六表+4 索引+visibility CHECK+down；FK 不落库的理由在文件头注释）；干净库首跑 Success、重放无操作；/health 200/503 与 registry-info 两路 env 实测；测试 6 单测+4 e2e（DATABASE_URL 门控全过）。**待主线接线两坑**：① jest 需 `NODE_OPTIONS=--experimental-vm-modules`（Nest12/kysely ESM-only，待改 package.json test script 或 CI env）② tsx 不发 emitDecoratorMetadata——运行时构造器按类型注入为 undefined，须显式 `@Inject(...)`（B 已自修，A 同样适用）。报告 `plan/reports/RG-P0-db.md` |
+| RG-0-1 | NestJS 脚手架：pnpm + TS strict + eslint + jest、模块分层（auth/registry/db/config）、CI 骨架 | 已完成 | `71459cd` | 主线基建。实测版本：NestJS **12.6.3**（方案预估 11）、better-auth 1.7.29、kysely 0.29.9、TS ^5.9.3（7.0.2 主动规避）、jest 30、eslint 10。勘误四条（详见 RG-P0.md）：Nest12 `enableShutdownHooks` 改名、kysely 0.29 迁移类型走 `kysely/migration` 子路径、pnpm 12 用 `approve-builds --all`、tsx 不发 emitDecoratorMetadata |
+| RG-0-2 | better-auth spike 四件：① toNodeHandler 挂载 + raw body 冲突解法 ② api-key 插件 + Bearer ③ Kysely adapter（内置）账号表 ④ `/-/v1/login` 走 `auth.api.*` 内部调用 | 已完成 | `71459cd` | 子代理 A（两轮）。四件全过：① 保留全局 parser（better-call 1.4.6 会重序列化已解析 body；Nest12 实例中间件先于 parser，源码核实）② `@better-auth/api-key`@1.7.29（1.7.4 起拆出核心）已转正：`neom_`+40 位字母数字（方案 §5.1 的 40hex 已修正）；`verifyApiKey` owner 字段实为 `referenceId` ③ 账号表 = `getMigrations(auth.options).runMigrations()`（`better-auth/db/migration`，幂等，e2e beforeAll 自动建——**CI 免专门步骤**）④ login/whoami 走 `auth.api.signInEmail/signInUsername/createApiKey/verifyApiKey`；username 插件无 emailOrUsername 组合登录，控制器按 `@` 分发；session token 打 whoami 401 已验证（§5.1 口径）。node 判定：jest 24.9+ / 生产 ≥22.12。**R-P1 遗留**：坑②的规约（tsx 无 metadata）后续 controller 一律显式 `@Inject`；plugins 数组必须内联否则字面量类型退化。报告 `plan/reports/RG-P0-auth.md` |
+| RG-0-3 | docker-compose（主线预置）+ **领域表 Kysely 迁移**（§6.1：packages/package_versions/dist_tags/downloads_daily/reports/audit_log）+ migrate 接线；顺带 `/health`（DB ping）与 `/-/v1/registry-info` | 已完成 | `71459cd` | 子代理 B。0001 迁移（六表+4 索引+visibility CHECK+down；FK 不落库的理由在文件头注释）；干净库首跑 Success、重放无操作；/health 200/503 与 registry-info 两路 env 实测；测试 6 单测+4 e2e（DATABASE_URL 门控全过）。**待主线接线两坑**：① jest 需 `NODE_OPTIONS=--experimental-vm-modules`（Nest12/kysely ESM-only，待改 package.json test script 或 CI env）② tsx 不发 emitDecoratorMetadata——运行时构造器按类型注入为 undefined，须显式 `@Inject(...)`（B 已自修，A 同样适用）。报告 `plan/reports/RG-P0-db.md` |
 
 **Phase 验收**：`lint / typecheck / test / build` 全绿（tests 无 DB 时 skip 为 0 失败，有 DB 时全跑）；compose 起 pg/minio；spike 四件各有可跑用例；迁移文件由 B 产出，集成阶段在 compose pg 上全量重放 `pnpm db:migrate` 验证。
 
 **集成结果（2026-12-07，主线）**：全部达成——compose pg（54329）健康；`db:migrate` 重放无操作；带库全量验证 `lint/typecheck/test/build` 全绿，**4 suites / 25 tests 全过**（A/B 两套 e2e 共库合跑）；`node dist/main.js` 生产冒烟：/health 200、/-/v1/registry-info 完整 §7.1 payload、无鉴权 /-/whoami 401。Phase 汇总报告 `plan/reports/RG-P0.md`。
 
+## R-P1 — 账号与鉴权（2026-12-07 开工，波1 与 R-P2 并行）
+
+| ID | 任务 | 状态 | 提交 | 备注 |
+| --- | --- | --- | --- | --- |
+| RG-1-1 | 注册/登录全套（username slug 校验/可用性端点、GitHub OAuth 接线与回调、首次改名窗口） | 已完成 | 波次提交 | 子代理 A。`GET /-/v1/username-available`（非法/占用/缺参一律 {available:false}）；`POST /-/v1/me/username` 改名窗口（0 包限制：400 invalid_username / 409 username_taken / 409 rename_window_closed，同步 displayUsername）。**OAuth 回调真路径 = `/api/auth/callback/github`**（任务书猜的 oauth/github/callback 在 1.7.29 不存在，e2e 已断言）；首登 username 经 mapProfileToUser+slugify+冲突后缀 `_2.._99` |
+| RG-1-2 | API key 管理端点核验（better-auth 插件自带 /api/auth/api-key/*，session 鉴权）+「只显示一次」口径 | 已完成 | 波次提交 | create/list/delete e2e 走通；**list 根本不回 key 字段**（仅 start/prefix）——「只显示一次」服务端天然强制，R-P5 直接用 start 识别；delete 后 key 401 |
+| RG-1-3 | `/-/v1/login` 完善 + 封禁语义（banned → login/api-key/whoami 全 401/403 `banned`） | 已完成 | 波次提交 | banned=true：login 403 banned、whoami/守卫 403 banned；e2e 直改 user 表验证 |
+| RG-1-4 | admin 引导（ADMIN_BOOTSTRAP_EMAIL 提升）+ role 守卫 helper（R-P3 admin 用）；registry-info 能力字段补全 | 已完成 | 波次提交 | `bootstrapAdminUser` onModuleInit（存在提升/不存在 warn，幂等）；导出 `RequireAdminGuard`（不注册不 export，消费模块 import AuthModule + @UseGuards；e2e 200/403/401 三态）。registry-info 归 R-P3 未动 |
+| RG-1-5 | 限流：login 10/10min/IP · sign-up 5/h/IP（@nestjs/throttler，已装）；publish 20/天/用户 归 RG-2-1 | 已完成 | 波次提交 | login=throttler v6.8 定向（ContractRateLimitGuard 出 429 契约体）；sign-up=mount 层 30 行固定窗口内存限流（无新依赖；多副本共享存储留 R-P6）；429 用例独立 app 隔离 |
+
+## R-P2 — 包核心（2026-12-07 开工，波1 与 R-P1 并行）
+
+| ID | 任务 | 状态 | 提交 | 备注 |
+| --- | --- | --- | --- | --- |
+| RG-2-1 | 发布管线 §7.3 十步（multipart、Schema+语义校验、命名空间归属、tarball 服务端复核、不可变 409、S3+DB 事务、audit_log、publish 20/天/用户） | 已完成 | 波次提交 | 子代理 C。publish.service 十步逐步法与设计表一一对应；Schema vendored 与 Docs 仓字节一致；语义校验=§3.4 全表移植；不可变 409 预检+事务内竞态兜底；S3 失败补偿删除；409 用例断言 audit 无第二行（零副作用成立） |
+| RG-2-2 | packument / 单版本 / tarball GET：ETag、304、immutable 缓存头、下载计数（异步落账 downloads_daily） | 已完成 | 波次提交 | packument 逐字段按 §7.2；私包匿名/非 owner 全端点 404 防枚举；ETag quote 不敏感；下载落账带 flush 钩子供测试 |
+| RG-2-3 | dist-tags GET/PUT（latest 自动重算）；visibility 与 ALLOW_PRIVATE_PACKAGES 门 | 已完成 | 波次提交 | latest 保留（发布自动重算）、upsert 语义、audit(action=tag)、invalid_tags 422+issues；**registry-info distTags 能力位已由主线翻 true**（连带修正 3 个 P0 断言） |
+| RG-2-4 | 发布测试基建：tar.gz 现场构造 helper + 恶意归档反例（穿越/symlink/超限/清单不匹配） | 已完成 | 波次提交 | build-tarball.ts 零依赖 ustar+PAX 写入器，穿越/symlink/hardlink/双顶层/超条目/超尺寸/坏 gzip/清单不匹配全构造器；45 e2e + 51 单测 |
+
+**波1 集成（主线）**：`lint/typecheck/test/build` 全绿，**8 suites / 144 tests**（auth+publish+registry 共库合跑）；R-P1+R-P2 合并为一个波次提交（app.module 桩与依赖改动纠缠，拆分会产生不可构建中间树——台账两行同指）。主线收尾三件：① **@better-auth/api-key 默认 10 次 verify/天/key 已在插件级关闭**（`rateLimit:{enabled:false}`，§8.1 限流由自家 throttler 承担，auth.ts 注释写明）② `@types/semver` 正规化（删 C 的 shim）③ distTags 能力位翻转。**环境限制**：compose minio 镜像被镜像源 401 挡（docker.io 不可达）——e2e 用进程内 S3 桩回退（同一 AWS SDK 代码路径），S3_ENDPOINT 指向真 MinIO/云 S3 即零改动覆盖；dev 环境补镜像列为手动项。
+
+## R-P4 — mod 端（2026-12-07 开工，与波1 并行；mod 仓 HEAD 叠加在未推送提交之上，未 commit/未 push）
+
+| ID | 任务 | 状态 | 提交 | 备注 |
+| --- | --- | --- | --- | --- |
+| M-R-1 | RegistryPackument 解析 + fetchPackument（TTL/ETag/304）+ 每源 packument LRU + registry-info 探测 | 已完成 | mod 仓提交 | 严格解析（形状不对=源错误）；resolveVersion(null) 按 dist-tags.latest |
+| M-R-2 | catalog/detail/installed/locate 改走 packument 与 search；删除 MarketplaceIndex 与模板回退 | 已完成 | mod 仓提交 | main 源码 MarketplaceIndex 零引用；readmeCache/previewFiles 快捷路径全删；planner 改 packument 供给，「下载归档读清单」回退收敛为错误路径；REPLACE/事务/回滚零改动 |
+| M-R-3 | 源模型：credentials 换 token、同源隔离复用、`source_credentials_expired`、静态源标 `unsupported_source_protocol` | 已完成 | mod 仓提交 | 密码不落盘、token 永不回显（只回 tokenIssuedAt）；builtin official 旧 URL 就地升级到 registry.neomacros.tuanzi.ink；专项迁移用例 |
+| M-R-4 | install/install-url/resolve/uninstall 全链在 packument 上回归 | 已完成 | mod 仓提交 | 含 plan 回滚/in_use/consent/plan_stale/engines 422；解包器与哈希口径零改动 |
+| M-R-5 | `publish/pack` + `publish/status/{id}` | 已完成 | mod 仓提交 | pack 后以 inspect 同款规则复核、拒绝待迁移包；octet-stream+X-Neo 五头；**X-Neo-Manifest 为 JSON 字符串编码（HTTP 头禁换行），editor 需 JSON.parse 一次**；pack→模拟上传→安装 provenance 闭环（archiveSha256/fileHashes 逐字节对上） |
+| M-R-6 | Web 契约 §9.4 + OpenAPI golden 重录 + stub registry 化 | 已完成 | mod 仓提交 | golden 经 `JAVA_TOOL_OPTIONS=-Dneomacros.refreshGolden` 官方流程重录（13→15 路径）；login+Bearer 门+304+跨源泄露哨兵沿用 |
+| M-R-7 | 版本 0.10.0 + lang en/zh + 命令回归 | 已完成 | mod 仓提交 | gradle.properties→0.10.0；凭据失效/协议不支持文案挂 /neomacros deps 提示 |
+
+**mod 验证（子代理 D）**：ci.yml 两 job 命令逐条执行；基线 1820 → 动后 **1827 用例 0 失败**（四节点 build）。**mod 侧强依赖字段**（registry 端 R-P3 实现时必须满足，否则按源错误拒绝）：packument 顶层 `latestVersion`、版本 `deprecated`、`dist.fileCount`；search 每源取首页 size=100（>100 包 discover 截断，npm 同款取舍）；catalog 卡片 compat/dependencyCount 在无 engines/依赖明细时退化为 unknown/0。报告 `plan/reports/RG-P4-mod.md`。
+
 ## 后续 Phase（开工时补行）
 
-R-P1 账号与鉴权（RG-1-1…RG-1-5）· R-P2 包核心（RG-2-1…RG-2-4）· R-P3 发现与治理（RG-3-1…RG-3-4）· R-P4 mod 端（M-R-1…M-R-7）· R-P5 editor（E-R-1…E-R-5）· R-P6 Docs/部署（F-R-1…F-R-4）。任务定义见方案 §13。
+R-P3 发现与治理（RG-3-1…RG-3-4）· R-P4 mod 端（M-R-1…M-R-7）· R-P5 editor（E-R-1…E-R-5）· R-P6 Docs/部署（F-R-1…F-R-4）。任务定义见方案 §13。

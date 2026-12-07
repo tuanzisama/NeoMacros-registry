@@ -89,7 +89,7 @@ describeDb('registry e2e (RG-0-3)', () => {
       name: 'E2E Registry',
       capabilities: {
         search: false,
-        distTags: false,
+        distTags: true,
         deprecate: false,
         privatePackages: true,
       },

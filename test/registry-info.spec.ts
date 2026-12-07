@@ -34,7 +34,7 @@ describe('GET /-/v1/registry-info (unit)', () => {
       name: 'NeoMacros Registry',
       capabilities: {
         search: false,
-        distTags: false,
+        distTags: true,
         deprecate: false,
         privatePackages: false,
       },
@@ -71,7 +71,7 @@ describe('GET /-/v1/registry-info (unit)', () => {
     // name/limits never affect the capability flags (P0 always off, R-P3 opens them)
     expect(payload.capabilities).toEqual({
       search: false,
-      distTags: false,
+      distTags: true,
       deprecate: false,
       privatePackages: true,
     });
