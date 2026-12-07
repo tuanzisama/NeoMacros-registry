@@ -33,9 +33,9 @@ describe('GET /-/v1/registry-info (unit)', () => {
       schema: 1,
       name: 'NeoMacros Registry',
       capabilities: {
-        search: false,
+        search: true,
         distTags: true,
-        deprecate: false,
+        deprecate: true,
         privatePackages: false,
       },
       authModes: ['bearer', 'anonymous'],
@@ -68,11 +68,12 @@ describe('GET /-/v1/registry-info (unit)', () => {
     const payload = controller.registryInfo();
     expect(payload.name).toBe('My Mirror');
     expect(payload.limits).toEqual({ maxTarballMb: 25, maxFiles: 111, maxDependencies: 7 });
-    // name/limits never affect the capability flags (P0 always off, R-P3 opens them)
+    // name/limits never affect the capability flags (R-P3: search/deprecate
+    // opened with their endpoints; privatePackages follows env)
     expect(payload.capabilities).toEqual({
-      search: false,
+      search: true,
       distTags: true,
-      deprecate: false,
+      deprecate: true,
       privatePackages: true,
     });
   });

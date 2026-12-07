@@ -22,6 +22,7 @@ import {
   UseInterceptors,
 } from '@nestjs/common';
 import { FileInterceptor } from '@nestjs/platform-express';
+import { ApiBearerAuth } from '@nestjs/swagger';
 import type { Express, Request, Response } from 'express';
 import { apiError } from '../../common/api-error';
 import { tarballFileName } from '../../common/manifest-constants';
@@ -63,6 +64,7 @@ export class PackagesController {
   // ---- PUT /packages/:id — publish (§7.3) ---------------------------------
 
   @Put(':id')
+  @ApiBearerAuth('bearer')
   @UseInterceptors(
     FileInterceptor('tarball', {
       limits: {

@@ -121,6 +121,19 @@ describe('packument derived fields (§7.2)', () => {
     expect(object.deprecated).toBe('use 2.0.0');
   });
 
+  it('exposes unpublishedAt only when the version carries a tombstone marker (§8.2)', () => {
+    // Absent column (synthetic rows) = live → no marker.
+    expect(buildVersionObject(pkg, row(defaultManifest()), 'https://r.test').unpublishedAt).toBeUndefined();
+    const tombstoned = buildVersionObject(
+      pkg,
+      row(defaultManifest(), { unpublished_at: new Date('2026-12-07T00:00:00Z') }),
+      'https://r.test',
+    );
+    expect(tombstoned.unpublishedAt).toBe('2026-12-07T00:00:00.000Z');
+    // dist stays intact so strict parsers keep working.
+    expect(tombstoned.dist).toBeDefined();
+  });
+
   it('builds the tarball URL in the §7.2 grammar', () => {
     expect(tarballUrl('http://127.0.0.1:3000', 'tuanzi.coord_hud', '1.2.0')).toBe(
       'http://127.0.0.1:3000/packages/tuanzi.coord_hud/-/tuanzi.coord_hud-1.2.0.tar.gz',

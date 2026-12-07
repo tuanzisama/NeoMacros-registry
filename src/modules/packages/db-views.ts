@@ -4,7 +4,7 @@
  * (see src/db/types.ts header, R-P0 decision), so services cast the shared
  * `Kysely<unknown>` (DB token) to these views.
  */
-import type { Kysely } from 'kysely';
+import type { ColumnType, Kysely } from 'kysely';
 import type {
   AuditLogTable,
   DistTagsTable,
@@ -12,6 +12,7 @@ import type {
   JsonObject,
   PackageVersionsTable,
   PackagesTable,
+  ReportsTable,
 } from '../../db/types';
 
 /** better-auth `user` row (account domain, P0 shape — see whoami.controller). */
@@ -23,13 +24,31 @@ export interface AuthUserRow {
   banned: boolean | null;
 }
 
-/** Domain tables touched by the packages module. */
+/**
+ * R-P3 search columns (migration 0002_search_index.sql): denormalized from
+ * the latest version's manifest by the publish path; backfilled by the
+ * migration for pre-existing rows. keywords are stored lowercase.
+ */
+export interface PackageSearchColumns {
+  title: ColumnType<string | null, string | null | undefined, string | null | undefined>;
+  description: ColumnType<string | null, string | null | undefined, string | null | undefined>;
+  keywords: ColumnType<JsonObject, JsonObject | undefined, JsonObject>;
+  author: ColumnType<string | null, string | null | undefined, string | null | undefined>;
+}
+
+/** R-P3 tombstone columns (§8.2): set when a version / the package is withdrawn. */
+export interface TombstoneColumns {
+  unpublished_at: ColumnType<Date | null, Date | null | undefined, Date | null | undefined>;
+}
+
+/** Search-governance view of the domain tables (0001 columns + 0002 columns). */
 export interface RegistryTables {
-  packages: PackagesTable;
-  package_versions: PackageVersionsTable;
+  packages: PackagesTable & PackageSearchColumns & TombstoneColumns;
+  package_versions: PackageVersionsTable & TombstoneColumns;
   dist_tags: DistTagsTable;
   downloads_daily: DownloadsDailyTable;
   audit_log: AuditLogTable;
+  reports: ReportsTable;
 }
 
 export interface RegistryDbTables extends RegistryTables {

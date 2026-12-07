@@ -32,6 +32,8 @@ export interface PackumentVersionObject {
   changelog: string | null;
   releasedAt: string;
   deprecated: string | null;
+  /** §8.2 tombstone marker: set when this version has been unpublished. */
+  unpublishedAt?: string;
   dist: {
     tarball: string;
     sha256: string;
@@ -81,7 +83,7 @@ export function buildVersionObject(
   baseUrl: string,
 ): PackumentVersionObject {
   const manifest = jsonAsRecord(row.manifest as JsonObject) as ManifestDocument;
-  return {
+  const base: PackumentVersionObject = {
     version: row.version,
     engines: manifestObject(manifest, 'engines'),
     minModVersion: deriveMinModVersion(manifest),
@@ -99,6 +101,15 @@ export function buildVersionObject(
       fileCount: row.file_count,
     },
   };
+  // §8.2 tombstone: versions of a withdrawn package keep their entry with an
+  // unpublishedAt marker (present only when set — dist/dist-tags stay intact
+  // so strict parsers keep working; the tarball URL answers 404). Truthy
+  // check: DB rows always carry the column, but synthetic test fixtures may
+  // omit it (absent = live).
+  if (row.unpublished_at) {
+    base.unpublishedAt = row.unpublished_at.toISOString();
+  }
+  return base;
 }
 
 /** The full packument (§7.2). */

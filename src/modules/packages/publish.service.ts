@@ -23,7 +23,11 @@ import type { ManifestDocument } from './manifest-schema';
 import { validateManifestPart } from './manifest-validator';
 import { REGISTRY_LIMITS, type RegistryLimits } from './registry-limits';
 import { inspectTarball, type InspectedTarball, type TarballLimits } from './tarball-inspector';
-import { pickLatestVersion } from './version-utils';
+import {
+  manifestString,
+  manifestStringArray,
+  pickLatestVersion,
+} from './version-utils';
 
 /** The multipart payload after multer parsing. */
 export interface PublishParts {
@@ -256,29 +260,51 @@ export class PublishService {
       .executeTakeFirst();
     if (!inserted) {
       // Race with a concurrent publish of the same version — versions are
-      // immutable (§8.2 "重发布同一 (id, version) 永远 409").
+      // immutable (§8.2 "重发布同一 (id, version) 永远 409"). This also holds
+      // for versions withdrawn via unpublish: the row keeps its tombstone
+      // marker, so the conflict fires again.
       throw apiError.versionConflict(manifest.packageId, manifest.version);
     }
 
+    // R-P3 (0002): denormalized search columns, derived from THIS manifest.
+    // The upsert keeps the latest version's projection fresh; keywords are
+    // lowercased so the /-/v1/search keywords filter can use containment.
+    // unpublished_at: null also lifts a whole-package tombstone (§8.2) — the
+    // namespace owner reviving their package with a NEW version; the
+    // withdrawn (id, version) rows still 409 above, and the name was never
+    // released (the packages row and its owner survive the tombstone).
+    const searchColumns = {
+      title: manifestString(doc, 'name'),
+      description: manifestString(doc, 'description'),
+      keywords: lowercasedKeywordsJsonb(doc),
+      author: manifest.packageId.split('.')[0] ?? '',
+    };
     await db
       .insertInto('packages')
       .values({
         id: manifest.packageId,
         owner_user_id: user.id,
         visibility,
+        ...searchColumns,
       })
       .onConflict((oc) =>
         // First publish decides visibility/owner; later publishes only touch
         // updated_at (the owner is the namespace owner by construction, §4.1).
-        oc.column('id').doUpdateSet({ updated_at: new Date() }),
+        oc.column('id').doUpdateSet({
+          updated_at: new Date(),
+          ...searchColumns,
+          unpublished_at: null,
+        }),
       )
       .execute();
 
-    // latest tag recompute = highest semver of all versions (§7.3 step 9).
+    // latest tag recompute = highest semver of all LIVE versions (§7.3 step
+    // 9; R-P3: tombstoned versions cannot become latest).
     const versions = await db
       .selectFrom('package_versions')
       .select('version')
       .where('package_id', '=', manifest.packageId)
+      .where('unpublished_at', 'is', null)
       .execute();
     const latest = pickLatestVersion(versions.map((v) => v.version));
     if (latest !== null) {
@@ -308,4 +334,14 @@ function manifestObjectJsonb(doc: ManifestDocument, key: string): JsonObject {
     return value as JsonObject;
   }
   return {};
+}
+
+/** Lowercased keyword array for the 0002 search column (jsonb array). */
+function lowercasedKeywordsJsonb(doc: ManifestDocument): JsonObject {
+  // JSON.stringify before insert: node-postgres renders plain JS arrays as
+  // Postgres array literals (`{a,b}`), which jsonb columns reject — the
+  // wire form for a jsonb array value is the JSON text.
+  return JSON.stringify(
+    manifestStringArray(doc, 'keywords').map((k) => k.toLowerCase()),
+  ) as unknown as JsonObject;
 }

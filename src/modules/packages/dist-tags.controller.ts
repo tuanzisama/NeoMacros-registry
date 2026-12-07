@@ -4,6 +4,7 @@
  *   PUT /-/package/:id/dist-tags  owner Bearer; `latest` reserved
  */
 import { Body, Controller, Get, Inject, Param, Put, Req } from '@nestjs/common';
+import { ApiBearerAuth } from '@nestjs/swagger';
 import type { Request } from 'express';
 import type { Kysely } from 'kysely';
 import { apiError } from '../../common/api-error';
@@ -30,6 +31,7 @@ export class DistTagsController {
   }
 
   @Put(':id/dist-tags')
+  @ApiBearerAuth('bearer')
   async putDistTags(
     @Req() req: Request,
     @Param('id') packageId: string,

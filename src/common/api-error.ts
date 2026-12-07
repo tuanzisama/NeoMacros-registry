@@ -63,6 +63,27 @@ export const apiError = {
     ),
   invalidTags: (message: string, issues: string[]): ApiError =>
     new ApiError(422, 'invalid_tags', message, { issues }),
+  /** R-P3 §8.2: unpublish outside the 72h owner window (admin exempt). */
+  unpublishedWindow: (publishedAt: Date, windowHours: number): ApiError =>
+    new ApiError(
+      409,
+      'unpublished_window',
+      `Version was published more than ${windowHours}h ago — only an admin can unpublish it now`,
+      { publishedAt: publishedAt.toISOString(), windowHours },
+    ),
+  /** R-P3 §8.2: the version is referenced by other versions' ranges. */
+  dependedOn: (
+    dependents: { packageId: string; version: string; range: string; via: string }[],
+  ): ApiError =>
+    new ApiError(
+      409,
+      'depended_on',
+      `Version is referenced by ${dependents.length} other version(s)`,
+      { dependents },
+    ),
+  /** R-P3: deprecate targeting versions the package does not have. */
+  invalidVersions: (message: string, issues: string[]): ApiError =>
+    new ApiError(422, 'invalid_versions', message, { issues }),
   notFound: (message = 'Not found'): ApiError => new ApiError(404, 'not_found', message),
   storageUnavailable: (message = 'Object storage is not configured'): ApiError =>
     new ApiError(503, 'storage_unavailable', message),

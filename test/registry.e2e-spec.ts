@@ -8,6 +8,7 @@
  */
 import type { INestApplication } from '@nestjs/common';
 import { Test } from '@nestjs/testing';
+import { ConfigService } from '@nestjs/config';
 import { Kysely, PostgresDialect } from 'kysely';
 import type { QueryResult } from 'pg';
 import { Pool } from 'pg';
@@ -53,6 +54,13 @@ describeDb('registry e2e (RG-0-3)', () => {
 
     const moduleRef = await Test.createTestingModule({ imports: [AppModule] }).compile();
     app = moduleRef.createNestApplication();
+    // Same Swagger registration as production main.ts (RG-3-4); specifier via
+    // variable (jest wants extensionless runtime resolution).
+    const swaggerPath = '../src/modules/registry/swagger.setup';
+    const { registerSwagger } = (await import(swaggerPath)) as typeof import(
+      '../src/modules/registry/swagger.setup.js'
+    );
+    registerSwagger(app, moduleRef.get(ConfigService));
     await app.init();
   });
 
@@ -88,9 +96,9 @@ describeDb('registry e2e (RG-0-3)', () => {
       schema: 1,
       name: 'E2E Registry',
       capabilities: {
-        search: false,
+        search: true,
         distTags: true,
-        deprecate: false,
+        deprecate: true,
         privatePackages: true,
       },
       authModes: ['bearer', 'anonymous'],
@@ -101,5 +109,33 @@ describeDb('registry e2e (RG-0-3)', () => {
   it('migrateToLatest is idempotent on replay (no migrations executed)', async () => {
     const results = await migrateToLatest(db);
     expect(results).toEqual([]);
+  });
+
+  it('GET /api-docs-json exposes the R-P3 protocol surface with bearer security (RG-3-4)', async () => {
+    const res = await request(app.getHttpServer()).get('/api-docs-json').expect(200);
+    const paths = Object.keys(res.body.paths ?? {});
+    for (const path of [
+      '/-/v1/registry-info',
+      '/-/v1/search',
+      '/-/v1/me/packages',
+      '/-/v1/report',
+      '/-/v1/downloads/point/last-week/{id}',
+      '/users/{username}/packages',
+      '/packages/{id}',
+      '/packages/{id}/versions/{version}',
+      '/-/package/{id}/deprecate',
+      '/admin/users',
+      '/admin/reports/{id}/disposition',
+      '/admin/packages/{id}/versions/{version}',
+    ]) {
+      expect(paths).toContain(path);
+    }
+    // Bearer auth annotation (RG-3-4): publish is a protected endpoint.
+    expect(
+      res.body.paths['/packages/{id}']?.put?.security?.some(
+        (s: Record<string, string[]>) => 'bearer' in s,
+      ),
+    ).toBe(true);
+    expect(res.body.components?.securitySchemes?.bearer?.type).toBe('http');
   });
 });

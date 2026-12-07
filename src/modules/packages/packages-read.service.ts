@@ -66,7 +66,9 @@ export class PackagesReadService {
 
   /**
    * Single version manifest (§7.1 GET /packages/:id/versions/:version).
-   * Throws 404 not_found when the version does not exist.
+   * Throws 404 not_found when the version does not exist — or when it has
+   * been unpublished (§8.2: withdrawn content answers 404 for everyone,
+   * even though its tombstone entry stays in the packument).
    */
   async getVersionObject(
     pkg: PackageRow,
@@ -81,6 +83,9 @@ export class PackagesReadService {
       .where('version', '=', version)
       .executeTakeFirst();
     if (!row) throw apiError.notFound(`Version ${version} of ${pkg.id} not found`);
+    if (row.unpublished_at !== null) {
+      throw apiError.notFound(`Version ${version} of ${pkg.id} is unpublished`);
+    }
     return { object: buildVersionObject(pkg, row, baseUrl), row };
   }
 
@@ -120,7 +125,9 @@ export class PackagesReadService {
       .where('package_id', '=', pkg.id)
       .where('version', '=', version)
       .executeTakeFirst();
-    return row ?? null;
+    // §8.2: an unpublished version's tarball is withdrawn for everyone.
+    if (row === undefined || row.unpublished_at !== null) return null;
+    return row;
   }
 
   /** The tarball file name for a version (used to double-check the URL). */

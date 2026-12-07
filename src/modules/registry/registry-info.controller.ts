@@ -23,9 +23,9 @@ export interface RegistryInfoResponse {
  * GET /-/v1/registry-info — capability/limit probe.
  * The mod calls this once when a source is added and caches the result (§9.1).
  *
- * Capabilities are hard-wired to `false` in P0: search (R-P3), dist-tags API
- * and deprecate land in later phases; flip them when their endpoints ship so
- * older clients keep refusing half-implemented features instead of guessing.
+ * Capability history: `distTags` opened in R-P2 (RG-2-3); `search` and
+ * `deprecate` opened in R-P3 (RG-3-1/RG-3-2). Flags stay hard-wired so older
+ * clients keep refusing half-implemented features instead of guessing.
  */
 @Controller('-/v1')
 export class RegistryInfoController {
@@ -41,9 +41,9 @@ export class RegistryInfoController {
       schema: 1,
       name: this.config.get<string>('registryName') ?? 'NeoMacros Registry',
       capabilities: {
-        search: false, // P0: no /-/v1/search yet — opens with R-P3
+        search: true, // GET /-/v1/search + /users/:u/packages + me/packages (R-P3, RG-3-1)
         distTags: true, // GET/PUT /-/package/:id/dist-tags shipped in R-P2 (RG-2-3)
-        deprecate: false, // P0: deprecate endpoint not implemented — opens with R-P3
+        deprecate: true, // POST /-/package/:id/deprecate + unpublish (R-P3, RG-3-2)
         privatePackages: this.config.get<boolean>('allowPrivatePackages') === true,
       },
       authModes: ['bearer', 'anonymous'],
