@@ -2,6 +2,7 @@
   "name": "neomacros-registry",
   "version": "0.1.0",
   "private": true,
+  "license": "MIT",
   "description": "NeoMacros package registry — npm-style packument registry for NeoMacros packages (Registry Protocol v1)",
   "packageManager": "pnpm@12.25.1",
   "engines": {
